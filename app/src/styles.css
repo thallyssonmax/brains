@@ -96,3 +96,4 @@ nav a.nav { text-decoration: none; }
   font-weight: var(--weight-medium);
 }
 #app-settings-form .email-consent input[type=checkbox]{flex:none;width:20px;height:20px;margin:0;padding:0;accent-color:#2458e6}
+.brains-wordmark { display: block; object-fit: contain; }

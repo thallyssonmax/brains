@@ -202,3 +202,4 @@
   .wrap main { border: 1px solid #e3e8f1; border-radius: 20px; }
   .wrap footer { padding-inline: 12px; }
 }
+.brains-wordmark { display: block; object-fit: contain; }

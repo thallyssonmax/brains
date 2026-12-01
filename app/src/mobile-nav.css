@@ -13,18 +13,33 @@
 
   .shell > .bottom {
     position: sticky;
-    inset-block-end: 0;
+    inset-block-end: max(var(--space-2), env(safe-area-inset-bottom, 0px));
+    inline-size: calc(min(100%, var(--container-content)) - max(var(--container-gutter), env(safe-area-inset-left, 0px)) - max(var(--container-gutter), env(safe-area-inset-right, 0px)));
+    align-self: center;
+    margin-block-end: max(var(--space-2), env(safe-area-inset-bottom, 0px));
+    border: 1px solid var(--brains-floating-nav-border);
+    border-radius: var(--brains-floating-nav-radius);
+    background: var(--brains-floating-nav-bg);
+    box-shadow: var(--brains-floating-nav-shadow);
+    backdrop-filter: none;
     box-sizing: border-box;
-    padding: var(--space-2)
-      max(var(--space-3), env(safe-area-inset-right, 0px))
-      calc(var(--space-2) + env(safe-area-inset-bottom, 0px))
-      max(var(--space-3), env(safe-area-inset-left, 0px));
+    padding: var(--space-2) var(--space-3);
     z-index: 50;
   }
 
   .bottom .nav {
+    flex: 1 1 0;
+    border-radius: var(--brains-floating-nav-radius);
     min-block-size: var(--control-touch-size);
+    min-inline-size: var(--control-touch-size);
     padding-block: var(--space-1);
     gap: var(--space-1);
+  }
+}
+
+@media (max-width: 760px) {
+  .shell > .bottom .nav {
+    padding-inline: var(--space-1);
+    overflow-wrap: anywhere;
   }
 }

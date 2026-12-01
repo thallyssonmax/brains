@@ -1,0 +1,23 @@
+/* BRAINS • FINAL V1.4 / evolucao controlada da V1 */
+/* A marca e o produto em producao mantem todas as cores e regras atuais. */
+/* NAO sobrescreva --color-brand, --color-ink, --color-muted, --color-surface-soft sem auditoria. */
+:root {
+  --brains-blue: #2457F5;
+  --brains-ink: #101B36;
+  --brains-air: #EFF7FE;
+  --brains-mist: #F7F9FD;
+  --brains-periwinkle: #A4B3FF;
+  --brains-soft-line: #DDE6F4;
+  /* O tom #5577FA e stop de gradiente, nao nova cor principal. */
+  --brains-gradient-brand: linear-gradient(135deg, #2457F5 0%, #5577FA 55%, #A4B3FF 100%);
+  --brains-gradient-air: linear-gradient(180deg, #EFF7FE 0%, #F7F9FD 100%);
+  --brains-gradient-deep: linear-gradient(135deg, #2457F5 0%, #101B36 100%);
+  /* Proposta opcional restrita ao conteiner da bottom-nav mobile existente. */
+  --brains-floating-nav-bg: rgba(255,255,255,.92);
+  --brains-floating-nav-border: rgba(221,230,244,.94);
+  --brains-floating-nav-shadow: 0 7px 24px rgba(16,27,54,.095);
+  --brains-floating-nav-radius: 999px;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --brains-floating-nav-bg: #FFFFFF; }
+}

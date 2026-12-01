@@ -61,3 +61,4 @@ footer .brand img.site-mark { width: 32px; height: 32px; border-radius: 9px; }
     transition-duration: 0ms;
   }
 }
+.brains-wordmark { display: block; object-fit: contain; }
