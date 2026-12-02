@@ -16,7 +16,7 @@ import {AccountPanel} from './AccountPanel';
 
 import {reviewQueue,reviewQueues,applyReview,effectiveDue} from './scheduler';
 import {cardSide,dailyProgress} from './review';
-import {lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {blankCard,languages,type Area,type Card,type Deck,type Draft,type Library,type Locale} from './model';
 import {useStore} from './StoreContext';
 import {translator,errorText,type T} from './i18n';
@@ -182,17 +182,21 @@ useEffect(()=>{document.documentElement.lang=data?.preferences.locale==='pt'?'pt
  {page==='settings'&&<h1>{t('settings')}</h1>}
  {page==='settings'&&<CloudStatus t={t}/>}
  
- {page==='settings'&&<Settings preview={preview} key={data.revision} data={data} t={t} onSave={async preferences=>{if(await mutate(d=>{d.preferences=preferences}))setToast(translator(preferences.locale)('preferencesSaved'))}}/>}
- {page==='settings'&&(preview?<CardSurface className="spaced"><h2>Sua conta</h2><p>demo@example.com</p><Button className="secondary" onClick={()=>go(paths.login)}>Sair da conta</Button></CardSurface>:<AccountPanel locale={data.preferences.locale}/>)}
- {page==='settings'&&<Button className="primary wide" type="submit" form="app-settings-form" disabled={busy}>{t('saveSettings')}</Button>}
+ {page==='settings'&&<Settings preview={preview} key={data.revision} data={data} t={t} busy={busy}
+  onSave={async preferences=>{if(await mutate(d=>{d.preferences=preferences}))setToast(translator(preferences.locale)('preferencesSaved'))}}>
+  {preview?<CardSurface className="spaced"><h2>Sua conta</h2><p>demo@example.com</p><Button className="secondary" onClick={()=>go(paths.login)}>Sair da conta</Button></CardSurface>:<AccountPanel locale={data.preferences.locale}/>}
+ </Settings>}
  </main><nav className="bottom">{navigationLinks}</nav><AnimatePresence>{toast&&<motion.div className="toast" role="status" initial={reduceMotion ? false : {opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={motionTransition(reduceMotion ? 0 : .12)}>{toast}</motion.div>}</AnimatePresence><AnimatePresence>{dialog&&<Dialog title={t(dialog.kind==='purge'?'deleteForever':dialog.kind==='delete'?'confirmRemove':dialog.item?'edit':dialog.kind==='area'?'newArea':'newDeck')} closeLabel={t('cancel')} onClose={()=>{if(!busy)setDialog(null)}}>{dialog.kind==='purge'?<><p>{t(dialog.type==='areas'?'purgeAreaWarning':'purgeWarning')}</p>{dialog.type==='areas'&&<p><strong>{data.areas.find(a=>a.id===dialog.id)?.name}</strong> · {(libraryIndex.cardsByArea.get(dialog.id)??[]).length} {t('cards')}</p>}<Button className="primary wide" disabled={busy} onClick={async()=>{setBusy(true);try{if(dialog.type==='areas')await store.purgeArea(dialog.id,data.revision);else await store.purgeCard(dialog.id,data.revision);setDialog(null);await refresh()}catch(e){setError(errorText(e,t))}finally{setBusy(false)}}}>{t('deleteForever')}</Button></>:dialog.kind==='delete'?<><p>{t('recoverable')}</p><Button className="primary wide" disabled={busy} onClick={async()=>{await setState(dialog.type,dialog.id,'deleted',true);setDialog(null)}}>{t('remove')}</Button></>:<CollectionForm kind={dialog.kind} item={dialog.item&&dialog.kind==='area'?{...dialog.item,language:data.decks.find(d=>d.areaId===dialog.item!.id)?.language??'en-US'}:dialog.item} t={t} busy={busy} onSubmit={async(name,language)=>{let areaCreated=false;const ok=await mutate(d=>{if(dialog.kind==='area'){if(dialog.item){d.areas.find(a=>a.id===dialog.item!.id)!.name=name;for(const parent of d.decks.filter(v=>v.areaId===dialog.item!.id)){parent.name=name;parent.language=language}}else{const id=crypto.randomUUID();areaCreated=true;d.areas.push({id,name,archived:false,deleted:false});d.decks.push({id:crypto.randomUUID(),areaId:id,name,language,archived:false,deleted:false})}}else if(dialog.item){const deck=d.decks.find(v=>v.id===dialog.item!.id)!;deck.name=name;deck.language=language}else d.decks.push({id:crypto.randomUUID(),areaId,name,language,archived:false,deleted:false})});if(ok){setDialog(null);if(areaCreated)recordEngagementConversion('area')}}}/>}</Dialog>}</AnimatePresence>{firstCardCelebration!==null&&<Celebration kind="first-card" onClose={()=>setFirstCardCelebration(null)} onAction={()=>{const id=firstCardCelebration;setFirstCardCelebration(null);createAnotherCard(id)}}/>}</div></Suspense></MotionConfig>
 }
-function CollectionForm({kind,item,t,busy,onSubmit}:{kind:'area'|'deck';item?:Area|Deck;t:T;busy:boolean;onSubmit:(name:string,language:string)=>Promise<void>}){const [name,setName]=useState(item?.name??'');const [language,setLanguage]=useState(item&&'language'in item?item.language:'en-US');return <form onSubmit={e=>{e.preventDefault();if(name.trim())void onSubmit(name.trim(),language)}}><label htmlFor="collection-name">{t('name')}</label><Input id="collection-name" autoFocus value={name} onChange={e=>setName(e.target.value)} required maxLength={60}/>{<><label htmlFor="collection-language">{t('language')}</label><Select id="collection-language" value={language} onValueChange={value=>setLanguage(value)}>{languages.map(([value,label])=><SelectOption key={value} value={value}>{label}</SelectOption>)}</Select></>}<Button disabled={busy||!name.trim()} className="primary wide spaced">{t(busy?'saving':item?'saveSettings':'create')}</Button></form>}
-function Settings({data,t,onSave,preview=false}:{preview?:boolean;data:Library;t:T;onSave:(preferences:Library['preferences'])=>Promise<void>}){
+function CollectionForm({kind,item,t,busy,onSubmit}:{kind:'area'|'deck';item?:Area|Deck;t:T;busy:boolean;onSubmit:(name:string,language:string)=>Promise<void>}){const [name,setName]=useState(item?.name??'');const initialLanguage=item&&'language'in item?item.language:'en-US';const [language,setLanguage]=useState(initialLanguage);const canSave=!busy&&!!name.trim()&&(!item||name.trim()!==item.name.trim()||language!==initialLanguage);return <form onSubmit={e=>{e.preventDefault();if(canSave)void onSubmit(name.trim(),language)}}><label htmlFor="collection-name">{t('name')}</label><Input id="collection-name" autoFocus value={name} onChange={e=>setName(e.target.value)} required maxLength={60}/>{<><label htmlFor="collection-language">{t('language')}</label><Select id="collection-language" value={language} onValueChange={value=>setLanguage(value)}>{languages.map(([value,label])=><SelectOption key={value} value={value}>{label}</SelectOption>)}</Select></>}<Button disabled={!canSave} className="primary wide spaced">{t(busy?'saving':item?'saveSettings':'create')}</Button></form>}
+function Settings({data,t,onSave,busy,children,preview=false}:{preview?:boolean;data:Library;t:T;busy:boolean;children:ReactNode;onSave:(preferences:Library['preferences'])=>Promise<void>}){
  const [preferences,setPreferences]=useState(data.preferences);
  const [error,setError]=useState('');
  const [showGoalInfo,setShowGoalInfo]=useState(false);
- return <form id="app-settings-form" onSubmit={e=>{e.preventDefault();try{if(!Number.isInteger(preferences.goal)||preferences.goal<1||preferences.goal>999)throw Error();new Intl.DateTimeFormat('en',{timeZone:preferences.timezone}).format();void onSave(preferences)}catch{setError(t('invalidSettings'))}}}>
+ const saved = data.preferences;
+ const hasChanges = preferences.locale !== saved.locale || preferences.goal !== saved.goal || preferences.timezone !== saved.timezone;
+ const canSave = hasChanges && !busy && Number.isInteger(preferences.goal) && preferences.goal >= 1 && preferences.goal <= 999;
+ return <><form id="app-settings-form" onSubmit={e=>{e.preventDefault();if(!canSave)return;try{new Intl.DateTimeFormat('en',{timeZone:preferences.timezone}).format();void onSave(preferences)}catch{setError(t('invalidSettings'))}}}>
   <div className="panel">
    <label htmlFor="locale">{t('uiLanguage')}</label>
    <Select id="locale" value={preferences.locale} onValueChange={value=>setPreferences({...preferences,locale:value as Locale})}><SelectOption value="pt">Português (Brasil)</SelectOption><SelectOption value="en">English</SelectOption><SelectOption value="es">Español</SelectOption></Select>
@@ -206,6 +210,9 @@ function Settings({data,t,onSave,preview=false}:{preview?:boolean;data:Library;t
   <EmailConsent preview={preview}/>
   {error&&<p className="error" role="alert">{error}</p>}
  </form>
+ {children}
+ <Button className="primary wide" type="submit" form="app-settings-form" disabled={!canSave}>{t('saveSettings')}</Button>
+ </>
 }
 
 
