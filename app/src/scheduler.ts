@@ -38,6 +38,30 @@ function shouldRepeatInSession(event:ReviewEvent):boolean {
  return Boolean(event.sessionId&&!event.retryOf&&(!event.known||event.introduced===true));
 }
 
+export function pendingReinforcements(db:Library, now:Date) {
+ const today=dayKey(now,db.preferences.timezone);
+ const activeAreas=new Set(db.areas.filter(area=>!area.deleted&&!area.archived).map(area=>area.id));
+ const decks=new Map(db.decks.filter(deck=>!deck.deleted&&!deck.archived&&activeAreas.has(deck.areaId)).map(deck=>[deck.id,deck.areaId]));
+ const cards=new Map(db.cards.filter(card=>!card.deleted&&!card.archived).map(card=>[card.id,card]));
+ const latest=new Map<string,ReviewEvent>();
+ const completed=new Set<string>();
+ for(const review of db.reviews??[]){
+  latest.set(review.cardId,review);
+  if(review.retryOf)completed.add(review.retryOf);
+ }
+ const pending=new Map<string,{sessionId:string;cards:Card[]}>();
+ for(const event of latest.values()){
+  if(!event.sessionId||!shouldRepeatInSession(event)||completed.has(event.id)||dayKey(new Date(event.at),db.preferences.timezone)!==today)continue;
+  const card=cards.get(event.cardId);
+  const areaId=card&&decks.get(card.deckId);
+  if(!card||!areaId)continue;
+  const session=pending.get(areaId);
+  if(!session)pending.set(areaId,{sessionId:event.sessionId,cards:[card]});
+  else if(session.sessionId===event.sessionId)session.cards.push(card);
+ }
+ return pending;
+}
+
 export function applyReview(db:Library,event:ReviewEvent):boolean {
  db.reviews??=[];
  const recorded=db.reviews.find(e=>e.id===event.id);

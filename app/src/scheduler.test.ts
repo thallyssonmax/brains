@@ -2,10 +2,22 @@ import {describe,it,expect} from 'vitest';
 import {createEmptyCard,Rating} from 'ts-fsrs';
 import {initialLibrary,blankCard} from './model';
 import {dailyProgress} from './review';
-import {applyReview,reviewQueue,nextStudyDay,startStudyDay,effectiveDue,scheduler} from './scheduler';
+import {applyReview,reviewQueue,nextStudyDay,startStudyDay,effectiveDue,scheduler,pendingReinforcements} from './scheduler';
 function fixture(){const db=initialLibrary();db.preferences.timezone='UTC';db.preferences.goal=1;db.preferences.newLimit=1;db.areas=[{id:'a',name:'English',archived:false,deleted:false}];db.decks=[{id:'d',areaId:'a',name:'English',language:'en',archived:false,deleted:false}];db.cards=[blankCard(db.decks[0]),blankCard(db.decks[0])];return db}
 const now=new Date('2026-09-13T12:00:00Z');
 describe('spaced reviews',()=>{
+ it('recovers an unfinished reinforcement from saved history after reaching the daily goal',()=>{
+  const db=fixture();
+  const card=reviewQueue(db,now,'a')[0];
+  const original={id:'original',sessionId:'review-session',cardId:card.id,at:now.toISOString(),known:true};
+  expect(applyReview(db,original)).toBe(true);
+  const reloaded=structuredClone(db);
+  expect(reviewQueue(reloaded,now,'a')).toHaveLength(0);
+  expect(pendingReinforcements(reloaded,now).get('a')?.cards.map(card=>card.id)).toEqual([card.id]);
+  expect(pendingReinforcements(reloaded,nextStudyDay(now,'UTC')).size).toBe(0);
+  applyReview(reloaded,{...original,id:'retry',retryOf:'original'});
+  expect(pendingReinforcements(reloaded,now).size).toBe(0);
+ });
  it('uses each account daily goal as a global limit across areas',()=>{
   const db=fixture();db.preferences.goal=2;db.preferences.newLimit=5;
   db.areas.push({id:'b',name:'Spanish',archived:false,deleted:false});
