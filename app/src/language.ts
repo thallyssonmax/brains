@@ -5,3 +5,11 @@ export function detectTextLanguage(text:string,fallback:string){
  return {language:reliable?result.language:fallback,reliable};
 }
 export const detectionLanguages=Object.values(eld.info().Languages);
+
+export function studyPronunciation(text:string, studyLanguage:string, declaredLanguage:string){
+ const base=(language:string)=>language.toLowerCase().split(/[-_]/)[0];
+ const expected=base(studyLanguage);
+ return text.trim().split(/\n+|\s+[—–|]\s+|(?<=[.!?])\s+/u)
+  .filter(segment=>base(detectTextLanguage(segment,declaredLanguage).language)===expected)
+  .join(' ');
+}

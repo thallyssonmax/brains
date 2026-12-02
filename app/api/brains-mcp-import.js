@@ -12,6 +12,13 @@ const canonical=value=>value.normalize('NFKC').trim().replace(/\s+/g,' ').toLoca
 
 const areaIdSchema=z.string().min(1).max(100);
 const frontSchema=z.string().trim().min(1).max(200);
+const cardSchema=z.object({
+ front:frontSchema,
+ back:z.string().trim().min(1).max(800),
+ pronunciationText:frontSchema.optional().describe('For a front that mixes languages, copy only the exact contiguous text in the study area language. Omit when the entire front is in that language.')
+}).strict().refine(card=>!card.pronunciationText||card.front.includes(card.pronunciationText),{
+ path:['pronunciationText'],message:'Pronunciation text must be copied from the front.'
+});
 
 function activeCardsForArea(library,areaId){
  const deckIds=new Set(library.decks.filter(deck=>deck.areaId===areaId&&!deck.deleted&&!deck.archived).map(deck=>deck.id));
@@ -28,10 +35,10 @@ function cardsByFront(library,areaId){
  return index;
 }
 
-function flashcard(deck,front,back,now=new Date().toISOString()){
+function flashcard(deck,{front,back,pronunciationText},now){
  return {
   id:crypto.randomUUID(),deckId:deck.id,
-  front:{text:front,mode:'reference',language:deck.language,audioText:''},
+  front:{text:front,mode:'reference',language:deck.language,audioText:'',...(pronunciationText?{pronunciationText}:{})},
   back:{text:back,mode:'reference',language:'pt-BR',audioText:''},
   version:0,createdAt:now,updatedAt:now,archived:false,deleted:false
  };
@@ -53,7 +60,7 @@ function errorResult(error){
 }
 
 export function createImportServer(store,account={id:'',email:null}){
- const server=new McpServer({name:'brains-flashcard-import',title:'Brains — Criar flashcard',version:'0.3.5',websiteUrl:APP_ORIGIN,description:'Crie cards de texto no Brains depois de aprovar o conteúdo nesta conversa.',icons:[{src:`${APP_ORIGIN}/brains-icon.svg`,mimeType:'image/svg+xml',sizes:['1000x1000']}]},{instructions:"This MCP is connected to a Brains account selected by ChatGPT through OAuth. Whenever the user asks which Brains account is connected, who is signed in, or asks for the account email or ID, ALWAYS call get_connected_account before answering. State the returned email; if no email is available, state the stable account ID. Never say that this integration cannot provide account identity, and never offer listing areas as a substitute. When the user names a target Brains account or says they have multiple connected accounts, also call get_connected_account first and confirm whether this OAuth connection matches the requested account before listing areas or creating cards. If the requested account is not connected, do not use the current account as a substitute; guide the user to ChatGPT Settings > Plugins or Apps > Brains > Connected accounts > Connect another account, when available. After connection, call get_connected_account again and confirm the account. Never claim to switch accounts yourself or access another account through the current connection. If no account is specified, use the OAuth connection selected by ChatGPT. If the user asks which account it is, call get_connected_account and state the result. Call list_areas when the target area is unclear. For language-learning examples, call get_learned_vocabulary for the selected area and reuse one or two returned terms only when they fit naturally. Call check_duplicate_fronts on the requested fronts in the selected area before presenting any cards for approval. Report existing fronts and repeated entries, then draft and show only the new cards with their exact front, back and target area, and wait for the user to explicitly approve before create_flashcards. Never infer approval from a request to prepare a proposal. Only active, non-archived cards count as duplicates; deleted or archived cards may be recreated. Never save a duplicate front even with a different back. Save only the exact approved text. This integration does not transfer images or audio files. Reference voice playback is provided by Brains; recordings are made in the Brains app."});
+ const server=new McpServer({name:'brains-flashcard-import',title:'Brains — Criar flashcard',version:'0.3.6',websiteUrl:APP_ORIGIN,description:'Crie cards de texto no Brains depois de aprovar o conteúdo nesta conversa.',icons:[{src:`${APP_ORIGIN}/brains-icon.svg`,mimeType:'image/svg+xml',sizes:['1000x1000']}]},{instructions:"This MCP is connected to a Brains account selected by ChatGPT through OAuth. Whenever the user asks which Brains account is connected, who is signed in, or asks for the account email or ID, ALWAYS call get_connected_account before answering. State the returned email; if no email is available, state the stable account ID. Never say that this integration cannot provide account identity, and never offer listing areas as a substitute. When the user names a target Brains account or says they have multiple connected accounts, also call get_connected_account first and confirm whether this OAuth connection matches the requested account before listing areas or creating cards. If the requested account is not connected, do not use the current account as a substitute; guide the user to ChatGPT Settings > Plugins or Apps > Brains > Connected accounts > Connect another account, when available. After connection, call get_connected_account again and confirm the account. Never claim to switch accounts yourself or access another account through the current connection. If no account is specified, use the OAuth connection selected by ChatGPT. If the user asks which account it is, call get_connected_account and state the result. Call list_areas when the target area is unclear. For language-learning examples, call get_learned_vocabulary for the selected area and reuse one or two returned terms only when they fit naturally. Call check_duplicate_fronts on the requested fronts in the selected area before presenting any cards for approval. Report existing fronts and repeated entries, then draft and show only the new cards with their exact front, back and target area, and wait for the user to explicitly approve before create_flashcards. Never infer approval from a request to prepare a proposal. Only active, non-archived cards count as duplicates; deleted or archived cards may be recreated. Never save a duplicate front even with a different back. Keep the front in the selected area language and put translations on the back by default. If the user wants a mixed-language front, automatically copy the exact contiguous passage in the study language into pronunciationText. Show that passage with the card proposal, and save only the exact approved content. This integration does not transfer images or audio files. Reference voice playback is provided by Brains; recordings are made in the Brains app."});
 
  server.registerTool('get_connected_account',{
   title:'Identificar conta Brains conectada',
@@ -134,7 +141,7 @@ export function createImportServer(store,account={id:'',email:null}){
  server.registerTool('create_flashcards',{
   title:'Salvar cards aprovados no Brains',
   description:'Salva de 1 a 20 cards de texto na área escolhida da conta autenticada. Use check_duplicate_fronts antes de apresentar os cards. IMPORTANTE: só chame depois de mostrar ao usuário a área e o texto exato de todos os cards e receber aprovação explícita nesta conversa. Esta ação grava os cards imediatamente no Brains. Não recebe imagem nem arquivo de áudio; a voz de referência do app funciona nos dois lados.',
-  inputSchema:{areaId:areaIdSchema,cards:z.array(z.object({front:frontSchema,back:z.string().trim().min(1).max(800)}).strict()).min(1).max(MAX_BATCH),allowDifferentMeaning:z.boolean().optional().describe("Deprecated. Duplicate fronts are always blocked.")},
+  inputSchema:{areaId:areaIdSchema,cards:z.array(cardSchema).min(1).max(MAX_BATCH),allowDifferentMeaning:z.boolean().optional().describe("Deprecated. Duplicate fronts are always blocked.")},
   outputSchema:{saved:z.boolean(),areaName:z.string(),count:z.number(),cards:z.array(z.object({front:z.string(),back:z.string()}))},
   annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false}
  },async({areaId,cards})=>{
@@ -163,7 +170,7 @@ export function createImportServer(store,account={id:'',email:null}){
     }
     const now=new Date().toISOString();
     const updated=structuredClone(library);
-    const created=cards.map(card=>flashcard(deck,card.front.trim(),card.back.trim(),now));
+    const created=cards.map(card=>flashcard(deck,card,now));
     updated.cards.push(...created);
     const operationId=crypto.randomUUID();
     try{

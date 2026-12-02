@@ -1,0 +1,111 @@
+import {defaultStudyVoice, type StudyVoiceStyle} from './study-voice';
+import type {Side} from './model';
+
+type Clip = {samples: Float32Array<ArrayBuffer>; sampleRate: number};
+const voices = {
+  us: {feminineWarm: 'af_heart', feminineFirm: 'af_bella', masculineWarm: 'am_michael', masculineFirm: 'am_fenrir'},
+  uk: {feminineWarm: 'bf_emma', feminineFirm: 'bf_isabella', masculineWarm: 'bm_fable', masculineFirm: 'bm_george'},
+} as const;
+export type KokoroVoice = typeof voices[keyof typeof voices][StudyVoiceStyle];
+const cacheName = 'brains-kokoro-1.2.1-v1';
+const pending = new Map<string, Promise<Clip>>();
+const recent = new Map<string, Clip>();
+let worker: Worker | undefined;
+let sequence = 0;
+let context: AudioContext | undefined;
+
+export function kokoroVoice(language: string, style = defaultStudyVoice): KokoroVoice | undefined {
+  const locale = language.toLowerCase().replace('_', '-');
+  if (locale.split('-')[0] !== 'en') return;
+  return voices[locale === 'en-gb' ? 'uk' : 'us'][style];
+}
+
+export function unlockKokoroAudio() {
+  context ??= new AudioContext();
+  const audio = context;
+  return audio.resume().then(() => audio);
+}
+
+export function canPrepareKokoro() {
+  const connection = (navigator as Navigator & {connection?: {saveData?: boolean; effectiveType?: string}}).connection;
+  return document.visibilityState === 'visible' && !connection?.saveData && !['slow-2g','2g'].includes(connection?.effectiveType ?? '');
+}
+
+export async function prepareKokoroSide(side: Side, language: string, style?: StudyVoiceStyle, isBack = false) {
+  const voice = kokoroVoice(language, style);
+  if (!voice || side.mode !== 'reference') return;
+  const content = side.pronunciationText?.trim() || side.text.trim();
+  if (!content) return;
+  try {
+    const text = isBack ? (await import('./language')).studyPronunciation(content, language, side.language) : content;
+    if (text) await loadKokoroClip(text, voice);
+  } catch {
+    // Prefetch is best effort. The player can fall back to the device voice.
+  }
+}
+
+function synthesize(text: string, voice: KokoroVoice): Promise<Clip> {
+  const engine = worker ??= new Worker(new URL('./kokoro.worker.ts', import.meta.url), {type: 'module'});
+  const id = ++sequence;
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      clearTimeout(timeout);
+      engine.removeEventListener('message', receive);
+      engine.removeEventListener('error', fail);
+    };
+    const fail = () => {
+      cleanup();
+      reject(new Error('Kokoro audio unavailable'));
+    };
+    const receive = ({data}: MessageEvent<Partial<Clip> & {id: number}>) => {
+      if (data.id !== id) return;
+      cleanup();
+      if (data.samples?.length && data.sampleRate) resolve({samples: data.samples, sampleRate: data.sampleRate});
+      else fail();
+    };
+    const timeout = setTimeout(fail, 60_000);
+    engine.addEventListener('message', receive);
+    engine.addEventListener('error', fail);
+    engine.postMessage({id, text, voice});
+  });
+}
+
+export function loadKokoroClip(text: string, voice: KokoroVoice): Promise<Clip> {
+  const key = `${voice}:${text}`;
+  const ready = recent.get(key);
+  if (ready) return Promise.resolve(ready);
+  const existing = pending.get(key);
+  if (existing) return existing;
+  const request = (async () => {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+    const hash = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
+    const url = new URL(`/.brains-audio/${hash}`, location.origin);
+    const cache = await globalThis.caches?.open(cacheName).catch(() => undefined);
+    const stored = await cache?.match(url).catch(() => undefined);
+    if (stored) {
+      const sampleRate = Number(stored.headers.get('X-Audio-Sample-Rate'));
+      const samples = new Float32Array(await stored.arrayBuffer());
+      if (sampleRate && samples.length) return {samples, sampleRate};
+    }
+    const clip = await synthesize(text, voice);
+    if (cache) {
+      try {
+        await cache.put(url, new Response(clip.samples, {headers: {'X-Audio-Sample-Rate': String(clip.sampleRate)}}));
+        const keys = await cache.keys();
+        await Promise.all(keys.slice(0, Math.max(0, keys.length - 128)).map(entry => cache.delete(entry)));
+      } catch {
+        // Storage limits must not prevent playback.
+      }
+    }
+    return clip;
+  })().then(clip => {
+    recent.set(key, clip);
+    if (recent.size > 4) {
+      const oldest = recent.keys().next().value;
+      if (oldest !== undefined) recent.delete(oldest);
+    }
+    return clip;
+  }).finally(() => pending.delete(key));
+  pending.set(key, request);
+  return request;
+}

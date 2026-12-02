@@ -15,4 +15,4 @@ function productFallback():Plugin {
  })};
  return {name:'product-fallback',configureServer:install,configurePreviewServer:install};
 }
-export default defineConfig({plugins:[productFallback(),tailwindcss()],build:{rollupOptions:{input:{landing:'index.html',product:'product.html',styleGuide:'style-guide/index.html'}}}});
+export default defineConfig({worker:{format:"es"},plugins:[productFallback(),tailwindcss()],build:{rollupOptions:{input:{landing:'index.html',product:'product.html',styleGuide:'style-guide/index.html'}}}});

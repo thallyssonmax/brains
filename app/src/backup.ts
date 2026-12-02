@@ -1,3 +1,4 @@
+import {isStudyVoiceStyle} from './study-voice';
 import type {Library,Draft} from './model';
 export interface Snapshot {library:Library;drafts:Draft[]}
 const date=(x:unknown)=>typeof x==='string'&&!Number.isNaN(Date.parse(x));
@@ -18,13 +19,13 @@ export async function importBackup(file:Blob):Promise<Snapshot>{
  assert(file.size<=100*1024*1024);const raw=JSON.parse(await file.text());assert(raw.format==='brains-backup'&&raw.version===1);const s=decode(raw.data) as Snapshot;const db=s?.library;
  assert(db&&db.schema===1&&db.structureVersion===2&&Number.isInteger(db.revision)&&db.revision>=0);
  for(const list of [db.areas,db.decks,db.cards,s.drafts,db.reviews??[]]){assert(Array.isArray(list));assert(new Set(list.map(x=>x.id)).size===list.length);for(const x of list)assert(x&&typeof x.id==='string'&&x.id.length>0)}
- const p=db.preferences;assert(p&&['pt','en','es'].includes(p.locale)&&Number.isInteger(p.goal)&&p.goal>0&&p.goal<=999&&Number.isInteger(p.newLimit)&&p.newLimit>=0&&p.newLimit<=999);new Intl.DateTimeFormat('en',{timeZone:p.timezone}).format();
+ const p=db.preferences;assert(p&&(p.studyVoice===undefined||isStudyVoiceStyle(p.studyVoice))&&['pt','en','es'].includes(p.locale)&&Number.isInteger(p.goal)&&p.goal>0&&p.goal<=999&&Number.isInteger(p.newLimit)&&p.newLimit>=0&&p.newLimit<=999);new Intl.DateTimeFormat('en',{timeZone:p.timezone}).format();
  for(const item of [...db.areas,...db.decks,...db.cards])assert(typeof item.archived==='boolean'&&typeof item.deleted==='boolean');
  for(const a of db.areas)assert(typeof a.name==='string');
  for(const d of db.decks)assert(typeof d.name==='string'&&typeof d.language==='string'&&db.areas.some(a=>a.id===d.areaId));
  for(const c of [...db.cards,...s.drafts.map(d=>d.card)]){
  assert(c&&typeof c.id==='string'&&db.decks.some(d=>d.id===c.deckId)&&Number.isInteger(c.version)&&c.version>=0&&date(c.createdAt)&&date(c.updatedAt));
- for(const side of [c.front,c.back]){assert(side&&typeof side.text==='string'&&side.text.length<=2000&&typeof side.audioText==='string'&&side.audioText.length<=2000&&typeof side.language==='string'&&['reference','recording','file','none'].includes(side.mode));if(side.image)assert(side.image instanceof Blob&&side.image.type.startsWith('image/'));if(side.audio)assert(side.audio instanceof Blob&&side.audio.type.startsWith('audio/'))}
+ for(const side of [c.front,c.back]){assert(side&&typeof side.text==='string'&&side.text.length<=2000&&typeof side.audioText==='string'&&side.audioText.length<=2000&&(side.pronunciationText===undefined||(typeof side.pronunciationText==="string"&&side.pronunciationText.length<=2000))&&typeof side.language==='string'&&['reference','recording','file','none'].includes(side.mode));if(side.image)assert(side.image instanceof Blob&&side.image.type.startsWith('image/'));if(side.audio)assert(side.audio instanceof Blob&&side.audio.type.startsWith('audio/'))}
  if(c.memory){const m=c.memory;assert(date(m.due)&&(!m.last_review||date(m.last_review)));for(const k of ['stability','difficulty','elapsed_days','scheduled_days','reps','lapses','learning_steps','state'] as const)assert(typeof m[k]==='number'&&Number.isFinite(m[k])&&m[k]>=0);assert(m.state<=3);m.due=new Date(m.due);if(m.last_review)m.last_review=new Date(m.last_review)}
  }
  for(const d of s.drafts)assert(Number.isInteger(d.baseVersion)&&d.baseVersion>=0&&Number.isInteger(d.revision)&&d.revision>=0&&date(d.savedAt));
