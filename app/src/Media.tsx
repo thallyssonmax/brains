@@ -90,7 +90,7 @@ export function ReferenceAudio({text,language,t,sample=false}:{sample?:boolean;t
   speak(text,language,t,message=>{if(generation.current===token)setError(message)},speed,()=>{if(generation.current===token)setPlaying(false)});
  }
  return <div className="reference-audio" data-voice-engine={voiceEngine}><AudioControls sample={sample} rate={rate} onRate={value=>{setRate(value);if(playing)play(value)}} playing={playing} onPlay={()=>play()} onStop={stop} disabled={!text.trim()} t={t}/>
- {preparing&&<p className="small" role="status">{t('preparingVoice')}</p>}
+ <p className="small reference-audio-status" role="status">{preparing?t('preparingVoice'):null}</p>
  {error&&<p role="alert" className="error">{error}</p>}</div>
 }
 export function StoredMedia({blob,path,pending,kind,alt='',t}:{blob?:Blob;path?:string;pending?:boolean;kind:'image'|'audio';alt?:string;t:T}){
