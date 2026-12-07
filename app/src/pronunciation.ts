@@ -1,5 +1,8 @@
 // Approximate US-English respelling, derived from CMU's ARPABET entries.
 // This is a reading aid, not IPA or a transcription of the device's voice.
+import {spokenWords} from './voice';
+
+const functionWords = new Set(['a', 'an', 'the', 'to']);
 const sounds:Record<string,string>={AA:'ah',AE:'a',AH:'uh',AO:'aw',AW:'ow',AY:'eye',EH:'eh',ER:'er',EY:'ay',IH:'i',IY:'ee',OW:'oh',OY:'oy',UH:'uu',UW:'oo',B:'b',CH:'ch',D:'d',DH:'dh',F:'f',G:'g',HH:'h',JH:'j',K:'k',L:'l',M:'m',N:'n',NG:'ng',P:'p',R:'r',S:'s',SH:'sh',T:'t',TH:'th',V:'v',W:'w',Y:'y',Z:'z',ZH:'zh'};
 const onsets=new Set(['P R','B R','T R','D R','K R','G R','F R','TH R','SH R','P L','B L','K L','G L','F L','S L','S M','S N','S P','S T','S K','S W','T W','D W','K W','G W','P Y','B Y','K Y','G Y','F Y','V Y','M Y','HH Y','S P R','S T R','S K R','S P L','S K W']);
 export function respell(phones:string):string|null{
@@ -17,7 +20,7 @@ export function respell(phones:string):string|null{
 export function pronunciationFor(text:string,language:string,dictionary:Record<string,string>):string|null{
  // CMU is American English. Never silently present it as a British pronunciation.
  if(!/^en(?:-US)?$/i.test(language))return null;
- const normalized=text.trim().replace(/[’]/g,"'").replace(/[.!?,;:]+$/,'');
+ const normalized=spokenWords(text).replaceAll('’',"'");
  if(!/^[a-zA-Z]+(?:'[a-zA-Z]+)?(?:[ -][a-zA-Z]+(?:'[a-zA-Z]+)?)*$/.test(normalized))return null;
  const words=normalized.toLowerCase().split(/[ -]/);
  if(words.length>12)return null;
@@ -26,7 +29,9 @@ export function pronunciationFor(text:string,language:string,dictionary:Record<s
   if(!Object.hasOwn(dictionary,word))return null;
   const phones=dictionary[word];
   // Ambiguous pronunciations need context; don't guess (e.g. present, read).
-  for(let i=1;i<=9;i++)if(Object.hasOwn(dictionary,`${word}(${i})`)&&dictionary[`${word}(${i})`]!==phones)return null;
+  if(!functionWords.has(word)){
+   for(let i=1;i<=9;i++)if(Object.hasOwn(dictionary,`${word}(${i})`)&&dictionary[`${word}(${i})`]!==phones)return null;
+  }
   const value=respell(phones);if(!value)return null;result.push(value);
  }
  return result.join(' ');

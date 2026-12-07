@@ -1,5 +1,6 @@
 import {defaultStudyVoice, type StudyVoiceStyle} from './study-voice';
 import type {Side} from './model';
+import {spokenWords} from './voice';
 
 type Clip = {samples: Float32Array<ArrayBuffer>; sampleRate: number};
 const voices = {
@@ -85,6 +86,8 @@ function synthesize(text: string, voice: KokoroVoice): Promise<Clip> {
 }
 
 export function loadKokoroClip(text: string, voice: KokoroVoice): Promise<Clip> {
+  text = spokenWords(text);
+  if (!text) return Promise.reject(new Error('No words to pronounce'));
   const key = `${voice}:${text}`;
   const ready = recent.get(key);
   if (ready) return Promise.resolve(ready);

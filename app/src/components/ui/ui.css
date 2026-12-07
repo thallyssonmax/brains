@@ -226,3 +226,10 @@ html:has(.shell) body[data-scroll-locked] { margin-right: 0 !important; }
     transition: box-shadow var(--motion-feedback) ease-out;
   }
 }
+.button-loading-content { display: contents; visibility: hidden; }
+[data-slot="button"][data-loading] { position: relative; opacity: 1; cursor: progress; }
+.button-loading-spinner { position: absolute; inset: 0; margin: auto; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .button-loading-spinner { animation: button-loading-spin 800ms linear infinite; }
+}
+@keyframes button-loading-spin { to { transform: rotate(360deg); } }

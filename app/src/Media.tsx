@@ -8,7 +8,7 @@ import {AudioControls} from './AudioControls';
 import {optimizeImage,IMAGE_INPUT_LIMIT} from './image-compression';
 import {studyPronunciation} from './language';
 import {useStore} from './StoreContext';
-import {chooseVoice,cancelSpeech,requestVoices} from './voice';
+import {chooseVoice,cancelSpeech,requestVoices,spokenWords} from './voice';
 import {kokoroVoice,loadKokoroClip,unlockKokoroAudio,resetKokoroAudio} from './kokoro';
 import {StudyVoiceContext} from './study-voice';
 import {useContext,useEffect,useRef,useState} from 'react';
@@ -25,6 +25,7 @@ export function AudioView({blob,onError,t}:{blob?:Blob;onError?:()=>void;t:T}){
  return url?<div className="recorded-audio"><AudioControls rate={rate} onRate={setRate} playing={playing} onPlay={()=>{window.dispatchEvent(new Event('brains:audio-play'));cancelSpeech();const element=audio.current;if(element){element.playbackRate=rate;void element.play().catch(()=>{setPlaying(false);onError?.()})}}} onStop={()=>{if(audio.current){audio.current.pause();audio.current.currentTime=0;setPosition(0)}}} t={t}/><audio ref={audio} src={url} onLoadedMetadata={()=>setDuration(Number.isFinite(audio.current?.duration)?audio.current!.duration:0)} onTimeUpdate={()=>setPosition(audio.current?.currentTime??0)} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>setPlaying(false)} onError={()=>{setPlaying(false);onError?.()}}/>{duration>0&&<Input className="audio-seek" type="range" min={0} max={duration} step={.1} value={position} aria-label={t('audioPosition')} onChange={e=>{const value=Number(e.target.value);if(audio.current)audio.current.currentTime=value;setPosition(value)}}/>}</div>:null
 }
 export function speak(text:string,lang:string,t:T,onError:(text:string)=>void,rate=1,onFinish=()=>{}){
+ text=spokenWords(text);
  const fail=(message:string)=>{onError(message);onFinish()};
  if(!text.trim()){fail(t('recordTextRequired'));return}
  const synth=window.speechSynthesis;if(!synth){fail(t('voiceUnavailable'));return}
@@ -99,8 +100,8 @@ export function ReferenceAudio({text,language,t,sample=false}:{sample?:boolean;t
   setVoiceEngine('device');
   speak(text,language,t,message=>{if(generation.current===token)setError(message)},speed,()=>{if(generation.current===token)setPlaying(false)});
  }
- return <div className="reference-audio" data-voice-engine={voiceEngine}><AudioControls sample={sample} rate={rate} onRate={value=>{setRate(value);if(playing)play(value)}} playing={playing} onPlay={()=>play()} onStop={stop} disabled={!text.trim()} t={t}/>
- <p className="small reference-audio-status" role="status">{preparing?t('preparingVoice'):null}</p>
+ return <div className="reference-audio" data-voice-engine={voiceEngine}><AudioControls sample={sample} loading={preparing} rate={rate} onRate={value=>{setRate(value);if(playing)play(value)}} playing={playing} onPlay={()=>play()} onStop={stop} disabled={!text.trim()} t={t}/>
+
  {error&&<p role="alert" className="error">{error}</p>}</div>
 }
 export function StoredMedia({blob,path,pending,kind,alt='',t}:{blob?:Blob;path?:string;pending?:boolean;kind:'image'|'audio';alt?:string;t:T}){
@@ -112,7 +113,7 @@ export function StoredMedia({blob,path,pending,kind,alt='',t}:{blob?:Blob;path?:
 }
 function referenceText(side:Side,studyLanguage?:string){
  const text=side.pronunciationText?.trim()||side.text.trim();
- return studyLanguage?studyPronunciation(text,studyLanguage,side.language):text;
+ return spokenWords(studyLanguage?studyPronunciation(text,studyLanguage,side.language):text);
 }
 export function SideView({side,t,studyLanguage,showPronunciation=false}:{side:Side;t:T;studyLanguage?:string;showPronunciation?:boolean}){const [error,setError]=useState('');useEffect(()=>{setError('');return()=>cancelSpeech()},[side]);const speech=referenceText(side,studyLanguage);return <><h1>{side.text}</h1><StoredMedia blob={side.image} path={side.imagePath} pending={side.imagePending} kind="image" alt={side.text} t={t}/>{side.mode==='reference'?(speech&&<ReferenceAudio text={speech} language={studyLanguage??side.language} t={t}/>):side.mode!=='none'?<StoredMedia blob={side.audio} path={side.audioPath} pending={side.audioPending} kind="audio" t={t}/>:null}{showPronunciation&&side.mode!=='none'&&<PronunciationHint text={side.pronunciationText?.trim()||side.text} language={side.language} t={t}/>} {error&&<p role="alert" className="error">{error}</p>}</>}
 export function SideEditor({side,onChange,t,id,onBusy,mediaOnly=false,ai,studyLanguage}:{mediaOnly?:boolean;studyLanguage?:string;side:Side;onChange:(side:Side)=>void;t:T;id:string;onBusy:(busy:boolean)=>void;ai?:{front:string;remaining:{sentence:number;image:number};busy:'sentence'|'image'|null;onGenerate:(kind:'sentence'|'image')=>Promise<void>}}){
