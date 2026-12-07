@@ -2,6 +2,13 @@ type Voice={name:string;lang:string;default:boolean};
 export function spokenWords(text:string){
  return text.match(/[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}]+)*/gu)?.join(' ')??'';
 }
+
+export function speechText(text:string){
+ return text.split(/(?<=[\p{L}\p{M}\p{N}])[.!?]+(?=\s|$)/u)
+  .map(spokenWords)
+  .filter(Boolean)
+  .join('. ');
+}
 export function chooseVoice<T extends Voice>(voices:T[],language:string):T|undefined{
  const lang=language.toLowerCase().replace('_','-');
  const candidates=voices.filter(v=>v.lang.toLowerCase().replace('_','-').split('-')[0]===lang.split('-')[0]);

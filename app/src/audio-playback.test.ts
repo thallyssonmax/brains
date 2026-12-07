@@ -21,8 +21,8 @@ it('ends playback with a useful error when the requested voice is unavailable',(
  speak('Olá','pt-BR',translator('pt'),error,.5,finish);
  expect(synth.speak).not.toHaveBeenCalled();expect(error).toHaveBeenLastCalledWith(translator('pt')('voiceUnavailable'));expect(finish).toHaveBeenCalledOnce();
 });
-it('speaks the words without reading punctuation and keeps contractions intact',()=>{
+it('retains sentence pauses, skips stray symbols and keeps contractions intact',()=>{
  const synth=setup();
  speak('To tell / told. (Don’t repeat!)','en-US',translator('pt'),vi.fn());
- expect(synth.speak.mock.calls[0][0].text).toBe('To tell told Don’t repeat');
+ expect(synth.speak.mock.calls[0][0].text).toBe('To tell told. Don’t repeat');
 });

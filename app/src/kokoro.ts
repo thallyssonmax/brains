@@ -1,6 +1,6 @@
 import {defaultStudyVoice, type StudyVoiceStyle} from './study-voice';
 import type {Side} from './model';
-import {spokenWords} from './voice';
+import {speechText} from './voice';
 
 type Clip = {samples: Float32Array<ArrayBuffer>; sampleRate: number};
 const voices = {
@@ -54,12 +54,13 @@ export async function prepareKokoroSide(side: Side, language: string, style?: St
   try {
     const text = isBack ? (await import('./language')).studyPronunciation(content, language, side.language) : content;
     if (text) await loadKokoroClip(text, voice);
-  } catch {
+  } catch (error) {
     // Prefetch is best effort. The player can fall back to the device voice.
+    if (import.meta.env.DEV) console.warn('Kokoro preparation:', error);
   }
 }
 
-function synthesize(text: string, voice: KokoroVoice): Promise<Clip> {
+function synthesize(text: string, voice: KokoroVoice, speed: number): Promise<Clip> {
   const engine = worker ??= new Worker(new URL('./kokoro.worker.ts', import.meta.url), {type: 'module'});
   const id = ++sequence;
   return new Promise((resolve, reject) => {
@@ -68,27 +69,28 @@ function synthesize(text: string, voice: KokoroVoice): Promise<Clip> {
       engine.removeEventListener('message', receive);
       engine.removeEventListener('error', fail);
     };
-    const fail = () => {
+    const fail = (event?: ErrorEvent) => {
       cleanup();
-      reject(new Error('Kokoro audio unavailable'));
+      if(worker===engine){engine.terminate();worker=undefined}
+      reject(new Error(event?.message || 'Kokoro audio unavailable'));
     };
-    const receive = ({data}: MessageEvent<Partial<Clip> & {id: number}>) => {
+    const receive = ({data}: MessageEvent<Partial<Clip> & {id: number; error?:string}>) => {
       if (data.id !== id) return;
       cleanup();
       if (data.samples?.length && data.sampleRate) resolve({samples: data.samples, sampleRate: data.sampleRate});
-      else fail();
+      else reject(new Error(data.error || 'Kokoro audio unavailable'));
     };
-    const timeout = setTimeout(fail, 60_000);
+    const timeout = setTimeout(()=>fail(), 60_000);
     engine.addEventListener('message', receive);
     engine.addEventListener('error', fail);
-    engine.postMessage({id, text, voice});
+    engine.postMessage({id, text, voice, speed});
   });
 }
 
-export function loadKokoroClip(text: string, voice: KokoroVoice): Promise<Clip> {
-  text = spokenWords(text);
+export function loadKokoroClip(text: string, voice: KokoroVoice, speed = 1): Promise<Clip> {
+  text = speechText(text);
   if (!text) return Promise.reject(new Error('No words to pronounce'));
-  const key = `${voice}:${text}`;
+  const key = speed === 1 ? `${voice}:${text}` : `${voice}:${speed}:${text}`;
   const ready = recent.get(key);
   if (ready) return Promise.resolve(ready);
   const existing = pending.get(key);
@@ -104,8 +106,8 @@ export function loadKokoroClip(text: string, voice: KokoroVoice): Promise<Clip> 
       const samples = new Float32Array(await stored.arrayBuffer());
       if (sampleRate && samples.length) return {samples, sampleRate};
     }
-    const clip = await synthesize(text, voice);
-    if (cache) {
+    const clip = await synthesize(text, voice, speed);
+    if (cache) void (async () => {
       try {
         await cache.put(url, new Response(clip.samples, {headers: {'X-Audio-Sample-Rate': String(clip.sampleRate)}}));
         const keys = await cache.keys();
@@ -113,7 +115,7 @@ export function loadKokoroClip(text: string, voice: KokoroVoice): Promise<Clip> 
       } catch {
         // Storage limits must not prevent playback.
       }
-    }
+    })();
     return clip;
   })().then(clip => {
     recent.set(key, clip);
