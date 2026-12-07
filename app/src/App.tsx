@@ -15,7 +15,7 @@ import {cancelSpeech} from './voice';
 import {canPrepareKokoro,prepareKokoroSide} from './kokoro';
 import {AccountPanel} from './AccountPanel';
 
-import {reviewQueue,reviewQueues,pendingReinforcements,applyReview,effectiveDue} from './scheduler';
+import {reviewQueue,reviewQueues,pendingReinforcements,resumeReviewQueue,applyReview,effectiveDue} from './scheduler';
 import {cardSide,dailyProgress} from './review';
 import {lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {defaultStudyVoice, StudyVoiceContext} from './study-voice';
@@ -40,7 +40,7 @@ export default function App({preview=false}:{preview?:boolean}={}){
  const route=productRoute(location.pathname)!;
  const areaId=route.areaId;
 
- const [now,setNow]=useState(()=>new Date());useEffect(()=>{const timer=setInterval(()=>setNow(new Date()),30000);return()=>clearInterval(timer)},[]);const [data,setData]=useState<Library|null>(null);const [drafts,setDrafts]=useState<Draft[]>([]);const [draft,setDraft]=useState<Draft|null>(null);const [tab,setTab]=useState<CollectionTab>('active');const [search,setSearch]=useState('');const [error,setError]=useState('');const [toast,setToast]=useState('');const [dialog,setDialog]=useState<ChangeDialog|null>(null);const [busy,setBusy]=useState(false);const [explore,setExplore]=useState<Card[]>([]);const [index,setIndex]=useState(0);const [back,setBack]=useState(false);const [flipAnimating,setFlipAnimating]=useState(false);const reviewLock=useRef(false);const [sessionId,setSessionId]=useState(()=>crypto.randomUUID());const t=translator(data?.preferences.locale??'pt');
+ const [now,setNow]=useState(()=>new Date());useEffect(()=>{const timer=setInterval(()=>setNow(new Date()),30000);return()=>clearInterval(timer)},[]);const [data,setData]=useState<Library|null>(null);const [drafts,setDrafts]=useState<Draft[]>([]);const [draft,setDraft]=useState<Draft|null>(null);const [tab,setTab]=useState<CollectionTab>('active');const [search,setSearch]=useState('');const [error,setError]=useState('');const [toast,setToast]=useState('');const [dialog,setDialog]=useState<ChangeDialog|null>(null);const [busy,setBusy]=useState(false);const [explore,setExplore]=useState<Card[]>([]);const [index,setIndex]=useState(0);const [back,setBack]=useState(false);const [flipAnimating,setFlipAnimating]=useState(false);const reviewLock=useRef(false);const [sessionId,setSessionId]=useState<string>(()=>crypto.randomUUID());const t=translator(data?.preferences.locale??'pt');
  const [firstCardCelebration,setFirstCardCelebration]=useState<string|null>(null);
  const [sessionAreaId,setSessionAreaId]=useState('');
  const [sessionCompleted,setSessionCompleted]=useState(false);
@@ -114,13 +114,13 @@ useEffect(()=>{document.documentElement.lang=data?.preferences.locale==='pt'?'pt
    return;
   }
   if (!data) return;
-  const recovered = reinforcements.get(id);
-  const queue = recovered?.cards ?? reviewQueue(data, new Date(), id);
+  const recovered = resumeReviewQueue(data, new Date(), id);
+  const queue = recovered.cards;
   if (!queue.length) return;
   setSessionAreaId(id);
   setExplore(queue);
   setSessionCompleted(false);
-  setSessionId(recovered?.sessionId??crypto.randomUUID());
+  setSessionId(recovered.sessionId??crypto.randomUUID());
   setIndex(0);
   setBack(false);
   navigate('explore', id);

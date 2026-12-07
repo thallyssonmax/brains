@@ -9,7 +9,7 @@ import {optimizeImage,IMAGE_INPUT_LIMIT} from './image-compression';
 import {studyPronunciation} from './language';
 import {useStore} from './StoreContext';
 import {chooseVoice,cancelSpeech,requestVoices} from './voice';
-import {kokoroVoice,loadKokoroClip,unlockKokoroAudio} from './kokoro';
+import {kokoroVoice,loadKokoroClip,unlockKokoroAudio,resetKokoroAudio} from './kokoro';
 import {StudyVoiceContext} from './study-voice';
 import {useContext,useEffect,useRef,useState} from 'react';
 import {type Side} from './model';
@@ -51,8 +51,17 @@ export function ReferenceAudio({text,language,t,sample=false}:{sample?:boolean;t
  const stop=()=>{stopClip();cancelSpeech();setPlaying(false);setPreparing(false)};
  useEffect(()=>{
   const stopped=()=>{stopClip();setPlaying(false);setPreparing(false)};
+  const suspend=()=>{stopped();cancelSpeech();resetKokoroAudio()};
+  const visibility=()=>{if(document.hidden)suspend()};
   window.addEventListener('brains:audio-play',stopped);
-  return()=>{stopClip();cancelSpeech();window.removeEventListener('brains:audio-play',stopped)};
+  window.addEventListener('pagehide',suspend);
+  document.addEventListener('visibilitychange',visibility);
+  return()=>{
+   stopClip();cancelSpeech();
+   window.removeEventListener('brains:audio-play',stopped);
+   window.removeEventListener('pagehide',suspend);
+   document.removeEventListener('visibilitychange',visibility);
+  };
  },[]);
  useEffect(()=>{setError('');stop()},[text,language,studyVoice]);
  async function play(speed=rate){
@@ -68,6 +77,7 @@ export function ReferenceAudio({text,language,t,sample=false}:{sample?:boolean;t
    try {
     const [audio,clip]=await Promise.all([unlockKokoroAudio(),loadKokoroClip(text.trim(),voice)]);
     if(generation.current!==token)return;
+    if(audio.state!=='running')throw Error('Audio was interrupted');
     const buffer=audio.createBuffer(1,clip.samples.length,clip.sampleRate);
     buffer.copyToChannel(clip.samples,0);
     const node=audio.createBufferSource();

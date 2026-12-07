@@ -2,10 +2,19 @@ import {describe,it,expect} from 'vitest';
 import {createEmptyCard,Rating} from 'ts-fsrs';
 import {initialLibrary,blankCard} from './model';
 import {dailyProgress} from './review';
-import {applyReview,reviewQueue,nextStudyDay,startStudyDay,effectiveDue,scheduler,pendingReinforcements} from './scheduler';
+import {applyReview,reviewQueue,nextStudyDay,startStudyDay,effectiveDue,scheduler,pendingReinforcements,resumeReviewQueue} from './scheduler';
 function fixture(){const db=initialLibrary();db.preferences.timezone='UTC';db.preferences.goal=1;db.preferences.newLimit=1;db.areas=[{id:'a',name:'English',archived:false,deleted:false}];db.decks=[{id:'d',areaId:'a',name:'English',language:'en',archived:false,deleted:false}];db.cards=[blankCard(db.decks[0]),blankCard(db.decks[0])];return db}
 const now=new Date('2026-09-13T12:00:00Z');
 describe('spaced reviews',()=>{
+ it('resumes remaining reviews and reinforcements together under the original session',()=>{
+  const db=fixture();
+  db.preferences.goal=2;
+  const [first,next]=reviewQueue(db,now,'a');
+  applyReview(db,{id:'first',sessionId:'original-session',cardId:first.id,at:now.toISOString(),known:true});
+  const resumed=resumeReviewQueue(structuredClone(db),now,'a');
+  expect(resumed.sessionId).toBe('original-session');
+  expect(resumed.cards.map(card=>card.id)).toEqual([next.id,first.id]);
+ });
  it('recovers an unfinished reinforcement from saved history after reaching the daily goal',()=>{
   const db=fixture();
   const card=reviewQueue(db,now,'a')[0];

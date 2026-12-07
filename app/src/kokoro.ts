@@ -21,9 +21,23 @@ export function kokoroVoice(language: string, style = defaultStudyVoice): Kokoro
 }
 
 export function unlockKokoroAudio() {
+  if (context?.state === 'closed' || String(context?.state) === 'interrupted') resetKokoroAudio();
   context ??= new AudioContext();
   const audio = context;
-  return audio.resume().then(() => audio);
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([
+    audio.resume().then(() => {
+      if (audio.state !== 'running') throw Error('Audio context unavailable');
+      return audio;
+    }),
+    new Promise<never>((_, reject) => {timer = setTimeout(() => reject(Error('Audio resume timed out')), 2000)}),
+  ]).finally(() => clearTimeout(timer));
+}
+
+export function resetKokoroAudio() {
+  const audio = context;
+  context = undefined;
+  if (audio && audio.state !== 'closed') void audio.close().catch(() => {});
 }
 
 export function canPrepareKokoro() {

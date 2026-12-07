@@ -62,6 +62,14 @@ export function pendingReinforcements(db:Library, now:Date) {
  return pending;
 }
 
+export function resumeReviewQueue(db:Library, now:Date, areaId:string) {
+ const recovered=pendingReinforcements(db,now).get(areaId);
+ return {
+  sessionId:recovered?.sessionId,
+  cards:[...reviewQueue(db,now,areaId),...(recovered?.cards??[])],
+ };
+}
+
 export function applyReview(db:Library,event:ReviewEvent):boolean {
  db.reviews??=[];
  const recorded=db.reviews.find(e=>e.id===event.id);
