@@ -17,6 +17,17 @@ async function withClient(store,fn,account={id:'brains-user-1',email:'learner@ex
 }
 
 describe('authenticated Brains card tools',()=>{
+ it('preserves formatted front and back and rejects a plain-text duplicate',async()=>{
+  const db=fixture();
+  await withClient(db.store,async client=>{
+   const card={front:'**Mashed potatoes**',back:'**Purê de batata**\n*Example* ~~old~~'};
+   const saved=await client.callTool({name:'create_flashcards',arguments:{areaId:'area-en',cards:[card]}});
+   expect(saved.structuredContent.cards).toEqual([card]);
+   const duplicate=await client.callTool({name:'create_flashcards',arguments:{areaId:'area-en',cards:[{front:'Mashed potatoes',back:'Outra definição'}]}});
+   expect(duplicate.isError).toBe(true);
+   expect(db.row.document.cards).toHaveLength(1);
+  });
+ });
  it('requires a bearer token and returns OAuth resource discovery metadata',async()=>{
   const req={method:'POST',headers:{},body:{}};
   const headers={};const res={setHeader:(key,value)=>{headers[key]=value},end(value){this.body=value}};

@@ -1,3 +1,4 @@
+import {plainCardText} from '../shared/card-format.js';
 import {defaultStudyVoice, type StudyVoiceStyle} from './study-voice';
 import type {Side} from './model';
 import {speechText} from './voice';
@@ -49,7 +50,7 @@ export function canPrepareKokoro() {
 export async function prepareKokoroSide(side: Side, language: string, style?: StudyVoiceStyle, isBack = false) {
   const voice = kokoroVoice(language, style);
   if (!voice || side.mode !== 'reference') return;
-  const content = side.pronunciationText?.trim() || side.text.trim();
+  const content = plainCardText(side.pronunciationText?.trim() || side.text.trim());
   if (!content) return;
   try {
     const text = isBack ? (await import('./language')).studyPronunciation(content, language, side.language) : content;

@@ -1,4 +1,5 @@
-const clean=value=>typeof value==='string'?value.normalize('NFKC').trim().replace(/\s+/g,' '):'';
+import {plainCardText} from './card-format.js';
+const clean=value=>typeof value==='string'?plainCardText(value).normalize('NFKC').trim().replace(/\s+/g,' '):'';
 
 export function learnedVocabulary(library,{areaId,deckId,language,excludeCardId,limit=20}={}){
  const decks=new Map((library.decks??[]).filter(deck=>!deck.deleted&&!deck.archived&&(!areaId||deck.areaId===areaId)&&(!deckId||deck.id===deckId)&&(!language||deck.language===language)).map(deck=>[deck.id,deck]));

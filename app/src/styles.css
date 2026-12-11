@@ -109,3 +109,23 @@ nav a.nav { text-decoration: none; }
 }
 #app-settings-form .email-consent input[type=checkbox]{flex:none;width:20px;height:20px;margin:0;padding:0;accent-color:#2458e6}
 .brains-wordmark { display: block; object-fit: contain; }
+.card-text-editor { min-inline-size:0; }
+.card-format-toolbar { display:flex; gap:0; margin-block:var(--space-1); }
+.card-format-button { display:inline-flex; align-items:center; justify-content:center; position:relative; isolation:isolate; min-inline-size:var(--control-touch-size); min-block-size:var(--control-touch-size); border-radius:var(--control-radius); color:#526078; background:transparent; }
+.card-format-button::before { content:""; position:absolute; inset:var(--space-1); border-radius:var(--space-2); z-index:-1; }
+.card-format-button svg { width:var(--space-4); height:var(--space-4); }
+.card-format-button:disabled { opacity:.5; }
+.card-format-button[aria-pressed="true"] { color:#2458e6; }
+.card-format-button[aria-pressed="true"]::before { background:#e9efff; }
+@media (hover:hover) and (pointer:fine) {
+ .card-format-button { min-inline-size:var(--space-9); min-block-size:var(--space-9); }
+ .card-format-button:hover:not(:disabled,[aria-pressed="true"])::before { background:#edf1f8; }
+ .card-format-button:hover:not(:disabled,[aria-pressed="true"]) { color:#17233b; }
+}
+.card-format-button:active:not(:disabled,[aria-pressed="true"])::before { background:#edf1f8; }
+.card-rich-input { min-block-size:7rem; white-space:pre-wrap; overflow-wrap:anywhere; line-height:var(--leading-body); }
+.card-rich-input:focus-visible { outline:2px solid var(--control-focus-color); outline-offset:1px; }
+fieldset:disabled .card-rich-input { pointer-events:none; opacity:.65; }
+.card-rich-input strong,.flash-face strong,.entry h2 strong,.entry p strong { font-weight:var(--weight-bold); display:inline; }
+.flash-face-front strong,.entry h2 strong { font-weight:var(--weight-emphasis); }
+.entry p { white-space:pre-wrap; }
